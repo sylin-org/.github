@@ -76,19 +76,19 @@ if ($Checksums) {
         throw "Missing, duplicate or incorrect checksum for $($item.Name)"
     }
 }
-if ($item.Extension -eq '.zip') {
-    if (!$Checksums) { throw 'Supply -Checksums for a release ZIP' }
+if ($item.Extension -in '.zip','.mcpb') {
+    if (!$Checksums) { throw 'Supply -Checksums for a release archive' }
     $expected = switch -Regex ($item.Name) {
         '^suzu-windows-x86_64\.zip$' { 'suzu.exe','install.ps1' }
         '^koi-[\w.-]+-x86_64-pc-windows-msvc\.zip$' { 'koi.exe','koi-k8s.exe' }
-        '^ghostlight-v[\d.]+-x86_64-pc-windows-msvc\.zip$' { 'ghostlight.exe','ghostlight-desktop.exe','ghostlight-service.exe' }
+        '^ghostlight-v[\d.]+(-x86_64-pc-windows-msvc\.zip|\.mcpb)$' { 'ghostlight.exe','ghostlight-desktop.exe','ghostlight-service.exe' }
         default { throw 'Unknown Windows archive' }
     }
     $tmp = [IO.Directory]::CreateTempSubdirectory()
     $zip = [IO.Compression.ZipFile]::OpenRead($item.FullName)
     try {
         $entries = @($zip.Entries | Where-Object { $_.Name -match '\.(exe|dll|ps1)$' })
-        if (Compare-Object $expected $entries.Name -CaseSensitive) { throw 'Unexpected archive inventory' }
+        if ($entries.Count -ne $expected.Count -or (Compare-Object $expected $entries.Name -CaseSensitive)) { throw 'Unexpected archive inventory' }
         foreach ($entry in $entries) {
             $target = Join-Path $tmp.FullName $entry.Name
             try {

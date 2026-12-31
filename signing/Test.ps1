@@ -38,4 +38,13 @@ try {
     Assert-Rejected { & "$PSScriptRoot/Verify.ps1" -Path $exe -Checksums $sums @params }
     Set-Content -LiteralPath $sums -Value "$((Get-FileHash $exe).Hash)  pwsh.exe"
     & "$PSScriptRoot/Verify.ps1" -Path $exe -Checksums $sums @params
+    $archive = Join-Path $tmp.FullName 'koi-1.0.0-x86_64-pc-windows-msvc.zip'
+    $zip = [IO.Compression.ZipFile]::Open($archive, 'Create')
+    try {
+        foreach ($name in 'koi.exe','koi-k8s.exe') {
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $exe, $name)
+        }
+    } finally { $zip.Dispose() }
+    Set-Content -LiteralPath $sums -Value "$((Get-FileHash $archive).Hash)  $([IO.Path]::GetFileName($archive))"
+    & "$PSScriptRoot/Verify.ps1" -Path $archive -Checksums $sums @params
 } finally { $tmp.Delete($true) }
