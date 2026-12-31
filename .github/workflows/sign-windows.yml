@@ -28,8 +28,10 @@ jobs:
         env:
           ID: ${{ inputs.artifact }}
           SIGN: ${{ inputs.proof || inputs.enforce }}
+          ALLOWED: ${{ contains(fromJSON('["sylin-org/s2","sylin-org/koi","sylin-org/suzu","sylin-org/ghostlight"]'), github.repository) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
         run: |
           [[ "$ID" =~ ^[1-9][0-9]*$ ]] || exit 1
+          if [[ "$SIGN" == true && "$ALLOWED" != true ]]; then exit 1; fi
           if [[ "$SIGN" == false ]]; then
             echo "unsigned=$ID" >> "$GITHUB_OUTPUT"
             echo 'Unsigned rehearsal or pre-migration build' >> "$GITHUB_STEP_SUMMARY"
@@ -37,10 +39,7 @@ jobs:
 
   sign:
     needs: plan
-    if: >-
-      (inputs.proof || inputs.enforce) &&
-      contains(fromJSON('["sylin-org/s2","sylin-org/koi","sylin-org/suzu","sylin-org/ghostlight"]'), github.repository) &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: inputs.proof || inputs.enforce
     runs-on: windows-2025
     environment: windows-signing
     timeout-minutes: 15
@@ -51,6 +50,14 @@ jobs:
     outputs:
       id: ${{ steps.upload.outputs.artifact-id }}
     steps:
+      - name: Require the release operator, including on reruns
+        env:
+          RELEASE_ACTOR: ${{ vars.SIGNING_ACTOR_ID }}
+        run: |
+          if (!$env:RELEASE_ACTOR -or $env:GITHUB_ACTOR_ID -ne $env:RELEASE_ACTOR -or
+              $env:GITHUB_TRIGGERING_ACTOR -cne $env:GITHUB_ACTOR) {
+            throw 'Only the authorized release operator may start or rerun signing'
+          }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sylin-org/.github
